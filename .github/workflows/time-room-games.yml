@@ -28,6 +28,12 @@ on:
         default: ''
         type: string
 
+      numbers_seconds:
+        description: '시간의 숫자판: 숫자판이 나타난 뒤 마지막 터치까지 걸릴 목표 시간(초, 5~30). 비우면 12.5(13초까지 감점 없음)'
+        required: false
+        default: ''
+        type: string
+
 permissions:
   contents: read
 
@@ -51,6 +57,7 @@ jobs:
           TIME_ROOM_ATTEMPTS: ${{ inputs.attempts }}
           TIME_ROOM_TARGET_RANK: ${{ inputs.target_rank }}
           STOPWATCH_OFFSET_MS: ${{ inputs.stopwatch_offset_ms }}
+          NUMBERS_SECONDS: ${{ inputs.numbers_seconds }}
           USER_ID: ${{ secrets.USER_ID || vars.USER_ID }}
           USER_PASSWORD: ${{ secrets.USER_PASSWORD || vars.USER_PASSWORD }}
           SITE_URL: https://green-office.uk/

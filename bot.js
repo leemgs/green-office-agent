@@ -483,6 +483,8 @@ async function runBot(mode = 'attendance') {
         nickname: process.env.TIME_ROOM_NICKNAME || '칩헤드나',
         // 초침 멈추기: 멈추기 버튼이 나타난 시각 + 10초 + offset. 모의 검증에서 약 +2ms 치우쳐 기본값을 -2ms로 둔다.
         stopwatchOffsetMs: process.env.STOPWATCH_OFFSET_MS ? Number(process.env.STOPWATCH_OFFSET_MS) : -2,
+        // 시간의 숫자판: 숫자판이 나타난 뒤 마지막 터치까지 걸릴 목표 시간(초). 기본 12.5초 (13초까지 감점 없음, 이후 0.25초당 -1점)
+        numbersSeconds: process.env.NUMBERS_SECONDS ? Number(process.env.NUMBERS_SECONDS) : 12.5,
       });
     } else if (mode === 'info') {
       await require('./time-room').handleTimeRoomInfo(page, SITE_URL);

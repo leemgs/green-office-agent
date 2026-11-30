@@ -24,7 +24,7 @@ const {
   pickCoworkerForDate,
 } = require('../bot');
 const { findKnownPair, findMatchFor, firstUnseen } = require('../memory-game');
-const { parseMyRank, parseDroplets } = require('../time-room-play');
+const { parseMyRank, parseDroplets, parseNumbersResult } = require('../time-room-play');
 
 const holidays = require('../data/holidays.json');
 
@@ -281,4 +281,10 @@ test('classifyLotteryPage tells sold-out from a broken page', () => {
   assert.equal(classifyLotteryPage('로그인 광장 출석', 0), 'broken'); // 제목·남은 횟수 없음 → 오류
   assert.equal(classifyLotteryPage('물방울 뽑기 불러오는 중…', 0), 'broken');
   assert.equal(classifyLotteryPage('', 0), 'broken');
+});
+
+test('parseNumbersResult reads the site-recorded time and wrong taps', () => {
+  assert.deepEqual(parseNumbersResult('0.2초 · 오답 0회 | 이번 점수'), { seconds: 0.2, wrong: 0 });
+  assert.deepEqual(parseNumbersResult('14.3초 · 오답 1회'), { seconds: 14.3, wrong: 1 });
+  assert.equal(parseNumbersResult('기록 없음'), null);
 });

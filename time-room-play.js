@@ -26,6 +26,12 @@ function parseMyRank(text, nickname) {
   return m ? { rank: Number(m[1]), score: m[2] != null ? Number(m[2]) : null } : null;
 }
 
+// 시간의 숫자판 결과 문구에서 사이트가 기록한 소요 시간과 오답 수를 읽는다. 예) "14.3초 · 오답 0회"
+function parseNumbersResult(text) {
+  const m = (text || '').match(/([0-9]+(?:\.[0-9]+)?)\s*초\s*·\s*오답\s*([0-9]+)\s*회/);
+  return m ? { seconds: Number(m[1]), wrong: Number(m[2]) } : null;
+}
+
 function parseDroplets(text) {
   const m = (text || '').match(/(?:내 물방울\s*|^|\s)([0-9,]+)\s*💧/);
   return m ? Number(m[1].replace(/,/g, '')) : null;
@@ -135,7 +141,10 @@ async function playStopwatch(page, { log = console.log, offsetMs = 0, targetMs =
 }
 
 // ── 시간의 숫자판: 1~25를 순서대로 터치 ──
-async function playNumbers(page, { log = console.log, cellCount = 25 } = {}) {
+// totalSeconds: 숫자판이 나타난 시각부터 마지막(25) 터치까지 걸리는 목표 시간(초). 터치를 이 시간에 걸쳐 일정 간격으로 나눈다.
+// (0.2초 만에 끝낸 기록은 사이트에서 0점 처리되었다. 점수는 13초까지 감점 없음, 이후 0.25초당 -1점, 오답 1회당 -10점.)
+async function playNumbers(page, { log = console.log, cellCount = 25, totalSeconds = 12.5 } = {}) {
+  if (!(totalSeconds >= 5 && totalSeconds <= 30)) throw new Error(`NUMBERS_BAD_SECONDS: 목표 시간은 5~30초여야 합니다 (받은 값: ${totalSeconds}).`);
   const startBtn = page.getByRole('button', { name: START_RE }).first();
   await startBtn.click();
   const t0 = Date.now();
@@ -144,7 +153,10 @@ async function playNumbers(page, { log = console.log, cellCount = 25 } = {}) {
     log(`[debug] ${clip(await page.locator('body').innerText(), 700)}`);
     throw new Error(`NUMBERS_NO_BOARD: ${cellCount}칸 숫자판을 찾지 못했습니다.`);
   }
-  log(`숫자판 발견 (시작 후 ${Date.now() - t0}ms)`);
+  const tBoard = Date.now(); // 사이트 시계는 숫자판이 나타날 즈음 시작한다
+  log(`숫자판 발견 (시작 후 ${tBoard - t0}ms) → 목표 ${totalSeconds}초에 걸쳐 터치`);
+  const firstOffsetMs = 300;
+  const intervalMs = (totalSeconds * 1000 - firstOffsetMs) / (cellCount - 1);
 
   const locate = n => page.evaluate(({ attr, n }) => {
     const board = document.querySelector(`[${attr}]`);
@@ -159,6 +171,9 @@ async function playNumbers(page, { log = console.log, cellCount = 25 } = {}) {
   }, { attr: 'data-memory-board', n });
 
   for (let n = 1; n <= cellCount; n++) {
+    // n번째 터치는 숫자판 등장 후 firstOffsetMs + (n-1)*intervalMs 에 맞춘다 (절대 시각 기준이라 오차가 누적되지 않음)
+    const due = tBoard + firstOffsetMs + (n - 1) * intervalMs;
+    if (due > Date.now()) await sleep(due - Date.now());
     const pos = await waitFor(() => locate(n), n === 1 ? 8000 : 3000, 15);
     if (!pos) {
       log(`[debug] ${clip(await page.locator('body').innerText(), 500)}`);
@@ -166,14 +181,20 @@ async function playNumbers(page, { log = console.log, cellCount = 25 } = {}) {
     }
     await page.mouse.click(pos.x, pos.y);
   }
-  const seconds = ((Date.now() - t0) / 1000).toFixed(2);
-  log(`1~${cellCount} 터치 완료 (시작 후 ${seconds}초)`);
+  const seconds = ((Date.now() - tBoard) / 1000).toFixed(2);
+  log(`1~${cellCount} 터치 완료 (숫자판 등장 후 ${seconds}초, 목표 ${totalSeconds}초)`);
 
   await sleep(2000);
   const text = await page.locator('body').innerText();
   const lines = text.split('\n').map(l => l.trim()).filter(Boolean).filter(l => /점수|초|잘못|최고|기록|순위|감점/.test(l)).slice(0, 12);
   log(`결과 화면: ${lines.join(' | ')}`);
-  return { seconds: Number(seconds), lines };
+  // 사이트가 표시한 소요 시간(예: "14.3초 · 오답 0회")을 읽어 요청한 범위(목표 ±1초) 안인지 확인한다.
+  const shown = parseNumbersResult(lines.join(' '));
+  if (shown) {
+    const ok = Math.abs(shown.seconds - totalSeconds) <= 1;
+    log(`사이트 표시 소요 시간: ${shown.seconds}초, 오답 ${shown.wrong}회 ${ok ? '(목표 범위 이내)' : '(⚠️ 목표 범위를 벗어남)'}`);
+  }
+  return { seconds: Number(seconds), shown, lines };
 }
 
 const GAMES = {
@@ -192,7 +213,7 @@ async function getRank(page, siteUrl, tab, nickname, log) {
   return { mine, droplets, text };
 }
 
-async function runTimeRoomGame(page, siteUrl, game, { attempts = 1, targetRank = null, nickname = '칩헤드나', log = console.log, stopwatchOffsetMs = 0 } = {}) {
+async function runTimeRoomGame(page, siteUrl, game, { attempts = 1, targetRank = null, nickname = '칩헤드나', log = console.log, stopwatchOffsetMs = 0, numbersSeconds = 12.5 } = {}) {
   const cfg = GAMES[game];
   if (!cfg) throw new Error(`알 수 없는 게임: ${game}`);
   const roomUrl = `${siteUrl}time-room/3`;
@@ -210,7 +231,7 @@ async function runTimeRoomGame(page, siteUrl, game, { attempts = 1, targetRank =
     const startBtn = await enterGame(page, roomUrl, cfg.title, log);
     if (game === 'memory') await playMemoryGame(page, { entered: true, log });
     else if (game === 'stopwatch') await playStopwatch(page, { log, offsetMs: stopwatchOffsetMs });
-    else await playNumbers(page, { log });
+    else await playNumbers(page, { log, totalSeconds: numbersSeconds });
     await sleep(1500);
     rank = await getRank(page, siteUrl, cfg.tab, nickname, log);
     if (targetRank && rank.mine && rank.mine.rank <= targetRank) {
@@ -223,4 +244,4 @@ async function runTimeRoomGame(page, siteUrl, game, { attempts = 1, targetRank =
   return { rank };
 }
 
-module.exports = { runTimeRoomGame, enterGame, playStopwatch, playNumbers, parseMyRank, parseDroplets, START_RE };
+module.exports = { runTimeRoomGame, enterGame, playStopwatch, playNumbers, parseMyRank, parseDroplets, parseNumbersResult, START_RE };
