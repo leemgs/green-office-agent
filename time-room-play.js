@@ -143,7 +143,7 @@ async function playStopwatch(page, { log = console.log, offsetMs = 0, targetMs =
 // ── 시간의 숫자판: 1~25를 순서대로 터치 ──
 // totalSeconds: 숫자판이 나타난 시각부터 마지막(25) 터치까지 걸리는 목표 시간(초). 터치를 이 시간에 걸쳐 일정 간격으로 나눈다.
 // (0.2초 만에 끝낸 기록은 사이트에서 0점 처리되었다. 점수는 13초까지 감점 없음, 이후 0.25초당 -1점, 오답 1회당 -10점.)
-async function playNumbers(page, { log = console.log, cellCount = 25, totalSeconds = 14.5 } = {}) {
+async function playNumbers(page, { log = console.log, cellCount = 25, totalSeconds = 12.5 } = {}) {
   if (!(totalSeconds >= 5 && totalSeconds <= 30)) throw new Error(`NUMBERS_BAD_SECONDS: 목표 시간은 5~30초여야 합니다 (받은 값: ${totalSeconds}).`);
   const startBtn = page.getByRole('button', { name: START_RE }).first();
   await startBtn.click();
@@ -213,7 +213,7 @@ async function getRank(page, siteUrl, tab, nickname, log) {
   return { mine, droplets, text };
 }
 
-async function runTimeRoomGame(page, siteUrl, game, { attempts = 1, targetRank = null, nickname = '칩헤드나', log = console.log, stopwatchOffsetMs = 0, numbersSeconds = 14.5 } = {}) {
+async function runTimeRoomGame(page, siteUrl, game, { attempts = 1, targetRank = null, nickname = '칩헤드나', log = console.log, stopwatchOffsetMs = 0, numbersSeconds = 12.5 } = {}) {
   const cfg = GAMES[game];
   if (!cfg) throw new Error(`알 수 없는 게임: ${game}`);
   const roomUrl = `${siteUrl}time-room/3`;
