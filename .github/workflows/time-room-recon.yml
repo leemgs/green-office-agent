@@ -1,0 +1,28 @@
+name: Time Room Recon (temporary)
+
+# 일회성 조사용. 이 브랜치에 push하면 실행된다. main에는 병합하지 않는다.
+on:
+  push:
+    branches: [claude/colleague-praise-nim-suffix-kuvgy1]
+    paths: [.github/workflows/time-room-recon.yml, scripts/time-room-recon.js]
+
+permissions:
+  contents: read
+
+jobs:
+  recon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install
+      - run: npx playwright install chromium
+      - name: Read time-room/3 structure (no clicks)
+        run: node scripts/time-room-recon.js
+        env:
+          USER_ID: ${{ secrets.USER_ID || vars.USER_ID }}
+          USER_PASSWORD: ${{ secrets.USER_PASSWORD || vars.USER_PASSWORD }}
+          SITE_URL: https://green-office.uk/
