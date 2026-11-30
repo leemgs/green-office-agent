@@ -3,6 +3,7 @@ name: Time Room Memory Game
 # 시간의 방 "기억의 조각" 한 판 자동 도전. '재도전'을 누르면 물방울 10개가 소모된다.
 # 수동 실행(workflow_dispatch) 또는 이 브랜치에서 이 파일을 수정해 push할 때만 실행된다.
 # (코드만 고친 push로는 실행되지 않아, 물방울이 의도치 않게 소모되지 않는다.)
+# 재도전 시 뜨는 확인창("물방울 10 차감")까지 눌러 한 판을 진행한다.
 on:
   workflow_dispatch:
   push:

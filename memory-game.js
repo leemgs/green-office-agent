@@ -115,6 +115,15 @@ async function playMemoryGame(page, options = {}) {
   await startBtn.click();
 
   try {
+    // 재도전은 "재도전하시겠어요? 💧10 물방울이 차감됩니다" 확인창([취소] [재도전])을 먼저 띄운다.
+    // 확인창의 '재도전' 버튼(이름이 정확히 '재도전'인 버튼)을 눌러야 게임이 시작된다.
+    const confirmText = page.getByText('재도전하시겠어요');
+    if (await waitFor(() => confirmText.isVisible().catch(() => false), 4000, 200)) {
+      const confirmBtn = page.getByRole('button', { name: startText, exact: true });
+      log('재도전 확인창 발견 → 확인창의 "재도전" 버튼을 누릅니다 (물방울 차감)');
+      await confirmBtn.click({ timeout: 5000 });
+    }
+
     const boardFound = await waitFor(() => markBoard(page, cardCount), 12000, 300);
     if (!boardFound) {
       await dumpBoardForDebug(page, 'no-board');
