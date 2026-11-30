@@ -23,6 +23,7 @@ const {
   pickCoworkerForDate,
 } = require('../bot');
 const { findKnownPair, findMatchFor, firstUnseen } = require('../memory-game');
+const { parseMyRank, parseDroplets } = require('../time-room-play');
 
 const holidays = require('../data/holidays.json');
 
@@ -257,4 +258,16 @@ test('memory strategy: known pair first, then match for a flipped card, then uns
   assert.equal(firstUnseen(faces, none), 2);
   assert.equal(firstUnseen(faces, none, 2), 4);
   assert.equal(firstUnseen(['A', 'B'], none), -1);
+});
+
+// ── 시간의 방 랭킹 파싱 ──
+test('parseMyRank reads rank and score, treats a short number after a locked score as the next rank', () => {
+  const nick = '칩헤드나';
+  assert.deepEqual(parseMyRank('순위 닉네임 점수 1 sunny 2 🤗 3 지현 4 칩헤드나 950 5 재희 946', nick), { rank: 4, score: 950 });
+  // 1~3위는 점수가 비공개: 바로 뒤의 "4"는 점수가 아니라 다음 행의 순위
+  assert.deepEqual(parseMyRank('1 a 2 칩헤드나 3 b 4 c 979', nick), { rank: 2, score: null });
+  assert.deepEqual(parseMyRank('1 칩헤드나 2 b 3 c 4 d 979', nick), { rank: 1, score: null });
+  assert.equal(parseMyRank('1 a 2 b', nick), null);
+  assert.equal(parseDroplets('← 시간의 방 682💧 시간의 방 랭킹'), 682);
+  assert.equal(parseDroplets('내 물방울 1,692💧 이벤트'), 1692);
 });

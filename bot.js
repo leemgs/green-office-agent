@@ -466,8 +466,13 @@ async function runBot(mode = 'attendance') {
       await handlePost(page);
     } else if (mode === 'lottery') {
       await handleLottery(page);
-    } else if (mode === 'memory') {
-      await handleMemoryGame(page);
+    } else if (mode === 'memory' || mode === 'stopwatch' || mode === 'numbers') {
+      await require('./time-room-play').runTimeRoomGame(page, SITE_URL, mode, {
+        attempts: process.env.TIME_ROOM_ATTEMPTS,
+        targetRank: Number(process.env.TIME_ROOM_TARGET_RANK) || null,
+        nickname: process.env.TIME_ROOM_NICKNAME || '칩헤드나',
+        stopwatchOffsetMs: Number(process.env.STOPWATCH_OFFSET_MS) || 0,
+      });
     } else if (mode === 'info') {
       await require('./time-room').handleTimeRoomInfo(page, SITE_URL);
     }
