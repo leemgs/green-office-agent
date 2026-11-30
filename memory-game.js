@@ -120,8 +120,14 @@ async function playMemoryGame(page, options = {}) {
   try {
     // 이미 "게임 시작" 화면이 열려 있으면(이전 재도전 직후) 재도전 없이, 즉 물방울을 또 쓰지 않고 시작한다.
     let ready = await waitFor(() => gameStartBtn.isVisible().catch(() => false), 1500, 150);
+    // 이전에 재도전을 이미 결제한 상태라면 버튼이 "다시 입장하기"로 바뀐다(추가 물방울 없이 시작 화면으로 복귀).
+    const reenterBtn = page.getByRole('button', { name: '다시 입장하기' });
     if (ready) {
       log('이미 "게임 시작" 화면이 열려 있습니다. 재도전 없이 바로 시작합니다.');
+    } else if (await reenterBtn.isVisible().catch(() => false)) {
+      log('"다시 입장하기" 버튼 발견 → 재도전(물방울 차감) 없이 이어서 입장합니다.');
+      await reenterBtn.click();
+      ready = await waitFor(() => gameStartBtn.isVisible().catch(() => false), 10000, 200);
     } else {
       // 재도전 (물방울이 차감된다)
       const startBtn = page.locator(`button:has-text("${startText}")`).first();
