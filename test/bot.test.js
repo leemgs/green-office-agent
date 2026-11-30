@@ -22,6 +22,7 @@ const {
   countPostingFridays,
   pickCoworkerForDate,
 } = require('../bot');
+const { findKnownPair, findMatchFor, firstUnseen } = require('../memory-game');
 
 const holidays = require('../data/holidays.json');
 
@@ -238,4 +239,22 @@ test('planLotteryDraws skips cards below the (per-item) threshold', () => {
   // 물품별 임계값을 4%로 낮추면 → eligible
   const plan = planLotteryDraws(cards, [{ name: '이지블루', minProbability: 4 }]);
   assert.equal(plan[0].status, 'eligible');
+});
+
+// ── 기억의 조각(카드 짝 맞추기) 전략 ──
+test('memory strategy: known pair first, then match for a flipped card, then unseen cards', () => {
+  const faces = ['A', 'B', null, 'A', null, 'C', null, 'B'];
+  const none = new Set();
+  // A(0,3), B(1,7)가 이미 확인된 쌍 → 먼저 나오는 쌍을 맞춘다
+  assert.deepEqual(findKnownPair(faces, none), [0, 3]);
+  // 이미 맞춘 카드는 제외
+  assert.deepEqual(findKnownPair(faces, new Set([0, 3])), [1, 7]);
+  assert.equal(findKnownPair(['A', 'B', 'C', null], none), null);
+  // 방금 뒤집은 카드의 짝을 이미 봤다면 그 카드를 누른다
+  assert.equal(findMatchFor(7, faces, none), 1);
+  assert.equal(findMatchFor(5, faces, none), -1);
+  // 안 본 카드 중 첫 번째 (제외 인덱스 지원)
+  assert.equal(firstUnseen(faces, none), 2);
+  assert.equal(firstUnseen(faces, none, 2), 4);
+  assert.equal(firstUnseen(['A', 'B'], none), -1);
 });
