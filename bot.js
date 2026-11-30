@@ -468,6 +468,8 @@ async function runBot(mode = 'attendance') {
       await handleLottery(page);
     } else if (mode === 'memory') {
       await handleMemoryGame(page);
+    } else if (mode === 'info') {
+      await require('./time-room').handleTimeRoomInfo(page, SITE_URL);
     }
 
   } catch (error) {
