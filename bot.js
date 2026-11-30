@@ -466,6 +466,8 @@ async function runBot(mode = 'attendance') {
       await handlePost(page);
     } else if (mode === 'lottery') {
       await handleLottery(page);
+    } else if (mode === 'memory') {
+      await handleMemoryGame(page);
     }
 
   } catch (error) {
@@ -1221,6 +1223,34 @@ async function handleLottery(page) {
   }
 
   console.log(`Lottery finished. Draws performed: ${drawn} (물방울 약 ${drawn * LOTTERY_DRAW_COST} 차감).`);
+}
+
+// 시간의 방(/time-room/3) "기억의 조각": 재도전(물방울 10개 소모)을 눌러 4x4 카드 짝 맞추기를 한 판 플레이한다.
+async function handleMemoryGame(page) {
+  const { playMemoryGame } = require('./memory-game');
+  console.log('Navigating to time-room/3 (기억의 조각)...');
+  await page.goto(`${SITE_URL}time-room/3`, { waitUntil: 'networkidle', timeout: 45000 });
+  await page.waitForTimeout(5000); // Next.js CSR 하이드레이션 대기
+  const readDroplets = async () => {
+    const text = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ');
+    const m = text.match(/내 물방울\s*([0-9,]+)/);
+    return m ? Number(m[1].replace(/,/g, '')) : null;
+  };
+  const before = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+  console.log('도전 전 화면:', (before.match(/기억의 조각.*?재도전[^ ]* ?[^ ]*/) || [before.slice(0, 200)])[0]);
+  const dropletsBefore = await readDroplets();
+  console.log(`도전 전 물방울: ${dropletsBefore}`);
+  try {
+    await playMemoryGame(page, { log: console.log });
+  } finally {
+    // 결과 반영 후 최종 점수·물방울을 다시 읽는다.
+    await page.goto(`${SITE_URL}time-room/3`, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
+    await page.waitForTimeout(4000);
+    const after = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ');
+    const dropletsAfter = await readDroplets();
+    console.log(`도전 후 물방울: ${dropletsAfter}${dropletsBefore != null && dropletsAfter != null ? ` (변화 ${dropletsAfter - dropletsBefore})` : ''}`);
+    console.log('도전 후 화면:', (after.match(/종합 점수.*?랭킹 보기/) || [after.slice(0, 300)])[0].slice(0, 400));
+  }
 }
 
 module.exports = {
