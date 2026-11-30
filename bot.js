@@ -290,6 +290,16 @@ function parseRemainingDraws(text) {
   return { remaining: parseInt(match[1], 10), total: parseInt(match[2], 10) };
 }
 
+// 뽑기 페이지 상태를 판별한다. (순수 함수 → 단위 테스트 가능)
+//   has_cards: 상품 카드가 있음
+//   empty:     페이지는 정상("물방울 뽑기" 제목 + "오늘 남은 횟수")인데 상품 카드가 하나도 없음 → 상품 소진
+//   broken:    페이지가 정상적으로 표시되지 않음(로그인 풀림·로딩 실패 등) → 오류로 알려야 함
+function classifyLotteryPage(bodyText, cardCount) {
+  if (cardCount > 0) return 'has_cards';
+  const text = bodyText || '';
+  return text.includes('물방울 뽑기') && parseRemainingDraws(text) ? 'empty' : 'broken';
+}
+
 // 물방울 잔액 부족 등 응모를 더 진행하면 안 되는 안내 메시지인지 판별한다.
 function isInsufficientDropletMessage(message) {
   if (!message) return false;
@@ -1186,11 +1196,23 @@ async function handleLottery(page) {
     return;
   }
 
-  const cards = await collectLotteryCards(page);
+  // 카드가 늦게 뜨는 경우를 위해 최대 15초까지 기다린다.
+  let cards = await collectLotteryCards(page);
+  for (let i = 0; i < 15 && cards.length === 0; i++) {
+    await page.waitForTimeout(1000);
+    cards = await collectLotteryCards(page);
+  }
   console.log(`Found ${cards.length} lottery card(s).`);
   if (cards.length === 0) {
-    console.log('Page body text (first 500 chars):', pageText.substring(0, 500));
-    throw new Error('LOTTERY_NO_CARDS: 뽑기 카드를 찾을 수 없습니다.');
+    const latestText = await page.locator('body').innerText();
+    const pageState = classifyLotteryPage(latestText, 0);
+    if (pageState === 'empty') {
+      // 뽑기 페이지는 정상인데 상품이 모두 소진된 상태 → 실패가 아니라 정상 종료
+      console.log('현재 뽑기 상품이 없습니다(모두 소진). 응모할 것이 없어 정상 종료합니다.');
+      return;
+    }
+    console.log('Page body text (first 500 chars):', latestText.substring(0, 500));
+    throw new Error('LOTTERY_NO_CARDS: 뽑기 페이지가 정상적으로 표시되지 않아 카드를 찾을 수 없습니다.');
   }
 
   const plan = planLotteryDraws(cards, targets);
@@ -1287,6 +1309,7 @@ module.exports = {
   isInsufficientDropletMessage,
   normalizeLotteryTargets,
   planLotteryDraws,
+  classifyLotteryPage,
   DEFAULT_LOTTERY_THRESHOLD,
   LOTTERY_DRAW_COST,
 };

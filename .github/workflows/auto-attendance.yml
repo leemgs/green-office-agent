@@ -47,7 +47,11 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Compute KST date
-        run: echo "KST_DATE=$(TZ=Asia/Seoul date +%F)" >> "$GITHUB_ENV"
+        run: |
+          KST_DATE=$(TZ=Asia/Seoul date +%F)
+          echo "KST_DATE=${KST_DATE}" >> "$GITHUB_ENV"
+          # 그날의 '출석 누락' 이슈 제목 (이슈 생성 단계와 같은 제목을 써서 중복 알림을 막는다)
+          echo "MISSED_TITLE=📅 ${KST_DATE} 출석 누락 — 출석 가능 시간(평일 06~11시) 안에 출석하지 못했습니다" >> "$GITHUB_ENV"
 
       - name: Check whether today's attendance is already done
         id: done
@@ -78,13 +82,25 @@ jobs:
       - name: Run Attendance (waits until 06:00 KST if started early)
         if: steps.done.outputs.cache-hit != 'true'
         run: |
-          set -o pipefail
+          set +e
           node index.js attendance 2>&1 | tee attendance.log
+          code=${PIPESTATUS[0]}
+          set -e
+          # 같은 날 '출석 누락'을 이미 알렸다면, 뒤늦게 시작된 실행은 같은 원인으로 또 실패(빨간불)시키지 않고
+          # 정상 종료한다. (첫 감지 실행만 실패로 남아 알림이 가고, 이슈도 그 실행이 만든다.)
+          if [ "$code" -ne 0 ] && grep -q "ATTENDANCE_MISSED" attendance.log; then
+            if gh issue list --state all --limit 100 --json title --jq '.[].title' | grep -qxF "$MISSED_TITLE"; then
+              echo "이미 오늘(${KST_DATE}) 출석 누락을 알렸습니다. 같은 원인이므로 이번 실행은 정상 종료합니다."
+              exit 0
+            fi
+          fi
+          exit "$code"
         env:
           USER_ID: ${{ secrets.USER_ID || vars.USER_ID }}
           USER_PASSWORD: ${{ secrets.USER_PASSWORD || vars.USER_PASSWORD }}
           SITE_URL: https://green-office.uk/
           ATTENDANCE_MARKER_FILE: attendance-done.txt
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Record today's attendance as done
         if: always() && steps.done.outputs.cache-hit != 'true' && hashFiles('attendance-done.txt') != ''
@@ -101,7 +117,7 @@ jobs:
 
           if grep -q "ATTENDANCE_MISSED" attendance.log 2>/dev/null; then
             # 출석 누락은 같은 날 여러 실행에서 감지될 수 있으므로 날짜별로 이슈 1건만 만든다.
-            TITLE="📅 ${KST_DATE} 출석 누락 — 출석 가능 시간(평일 06~11시) 안에 출석하지 못했습니다"
+            TITLE="$MISSED_TITLE"
             if gh issue list --state all --limit 100 --json title --jq '.[].title' | grep -qxF "$TITLE"; then
               echo "이미 같은 날짜의 출석 누락 이슈가 있습니다: $TITLE"
               exit 0

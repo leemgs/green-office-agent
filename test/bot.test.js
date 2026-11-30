@@ -13,6 +13,7 @@ const {
   planLotteryDraws,
   DEFAULT_LOTTERY_THRESHOLD,
   isWithinAttendanceWindow,
+  classifyLotteryPage,
   formatKstDate,
   getHolidayName,
   hasHolidayDataForYear,
@@ -270,4 +271,14 @@ test('parseMyRank reads rank and score, treats a short number after a locked sco
   assert.equal(parseMyRank('1 a 2 b', nick), null);
   assert.equal(parseDroplets('← 시간의 방 682💧 시간의 방 랭킹'), 682);
   assert.equal(parseDroplets('내 물방울 1,692💧 이벤트'), 1692);
+});
+
+// ── 뽑기 페이지 상태 판별 (상품 소진 vs 페이지 오류) ──
+test('classifyLotteryPage tells sold-out from a broken page', () => {
+  const soldOut = '그린오피스 물방울 뽑기 오늘 남은 횟수: 3/3 광장 출석 뽑기 요청 마이가든';
+  assert.equal(classifyLotteryPage(soldOut, 0), 'empty');       // 페이지 정상 + 카드 0개 → 상품 소진
+  assert.equal(classifyLotteryPage(soldOut, 2), 'has_cards');
+  assert.equal(classifyLotteryPage('로그인 광장 출석', 0), 'broken'); // 제목·남은 횟수 없음 → 오류
+  assert.equal(classifyLotteryPage('물방울 뽑기 불러오는 중…', 0), 'broken');
+  assert.equal(classifyLotteryPage('', 0), 'broken');
 });
