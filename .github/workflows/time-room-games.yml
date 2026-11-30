@@ -22,6 +22,12 @@ on:
         default: ''
         type: string
 
+      stopwatch_offset_ms:
+        description: '초침 멈추기 보정(ms, 양수=더 늦게 멈춤). 비우면 기본값 사용'
+        required: false
+        default: ''
+        type: string
+
 permissions:
   contents: read
 
@@ -44,6 +50,7 @@ jobs:
           TIME_ROOM_GAME: ${{ inputs.game }}
           TIME_ROOM_ATTEMPTS: ${{ inputs.attempts }}
           TIME_ROOM_TARGET_RANK: ${{ inputs.target_rank }}
+          STOPWATCH_OFFSET_MS: ${{ inputs.stopwatch_offset_ms }}
           USER_ID: ${{ secrets.USER_ID || vars.USER_ID }}
           USER_PASSWORD: ${{ secrets.USER_PASSWORD || vars.USER_PASSWORD }}
           SITE_URL: https://green-office.uk/
