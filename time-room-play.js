@@ -82,9 +82,14 @@ async function enterGame(page, roomUrl, title, log = console.log) {
 // ── 초침 멈추기: 정확히 10초에 멈춘다 ──
 async function playStopwatch(page, { log = console.log, offsetMs = 0, targetMs = 10000 } = {}) {
   const startBtn = page.getByRole('button', { name: START_RE }).first();
-  // 시작 버튼의 클릭 시각을 페이지 안에서 기록해 둔다 (사이트의 시작 처리와 거의 같은 순간)
+  // 시작 버튼의 클릭 시각(__t0)과, '멈추기' 버튼이 화면에 처음 나타난 시각(__tShown)을 페이지 안에서 기록해 둔다.
+  // 사이트의 시계는 시작 요청의 응답이 온 뒤(클릭 약 200ms 뒤)에 시작되므로, 기준은 __tShown(없으면 __t0)이다.
   await page.evaluate(() => {
     window.__t0 = null;
+    window.__tShown = null;
+    const hasStop = () => [...document.querySelectorAll('button')].some(x => /멈추기|정지|스톱|STOP/i.test((x.innerText || '').replace(/\s+/g, ' ').trim()));
+    const check = () => { if (window.__tShown == null && window.__t0 != null && hasStop()) window.__tShown = performance.now(); };
+    new MutationObserver(check).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
     const b = [...document.querySelectorAll('button')].find(x => /^(게임 )?시작$/.test((x.innerText || '').replace(/\s+/g, ' ').trim()));
     b.addEventListener('click', () => { window.__t0 = performance.now(); }, { capture: true, once: true });
   });
@@ -105,10 +110,11 @@ async function playStopwatch(page, { log = console.log, offsetMs = 0, targetMs =
     while (window.__t0 == null && performance.now() < guard) await sleepMs(5);
     if (window.__t0 == null) return { error: 'start-not-registered' };
     const t0 = window.__t0;
-    const target = t0 + targetMs + offsetMs;
-    // 멈추기 버튼이 보이는지 미리 확인 (목표 시각 1.5초 전까지)
-    while (!findStop() && performance.now() < Math.min(target - 1500, t0 + 3000)) await sleepMs(20);
-    const stopSeen = !!findStop();
+    // 멈추기 버튼이 나타날 때까지 기다린다 (최대 3초). 나타난 시각이 사이트 시계의 시작과 거의 같다.
+    while (window.__tShown == null && performance.now() < t0 + 3000) { if (findStop() && window.__tShown == null) window.__tShown = performance.now(); await sleepMs(2); }
+    const stopSeen = window.__tShown != null;
+    const ref = stopSeen ? window.__tShown : t0;
+    const target = ref + targetMs + offsetMs;
     const wait = target - performance.now() - 40;
     if (wait > 0) await sleepMs(wait);
     while (performance.now() < target) { /* busy-wait */ }
@@ -116,7 +122,7 @@ async function playStopwatch(page, { log = console.log, offsetMs = 0, targetMs =
     const firedAt = performance.now();
     if (!stopBtn) return { error: 'stop-button-missing', stopSeen, t0, firedAt };
     fire(stopBtn);
-    return { t0, firedAt, elapsedMs: firedAt - t0, stopSeen };
+    return { startToShownMs: stopSeen ? Math.round((window.__tShown - t0) * 10) / 10 : null, elapsedFromRefMs: Math.round((firedAt - ref) * 10) / 10, offsetMs, stopSeen };
   }, { offsetMs, targetMs });
   log(`멈추기 발사: ${JSON.stringify(timing)}`);
   if (timing.error) throw new Error(`STOPWATCH_${timing.error}`);

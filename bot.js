@@ -471,7 +471,8 @@ async function runBot(mode = 'attendance') {
         attempts: process.env.TIME_ROOM_ATTEMPTS,
         targetRank: Number(process.env.TIME_ROOM_TARGET_RANK) || null,
         nickname: process.env.TIME_ROOM_NICKNAME || '칩헤드나',
-        stopwatchOffsetMs: Number(process.env.STOPWATCH_OFFSET_MS) || 0,
+        // 초침 멈추기: 멈추기 버튼이 나타난 시각 + 10초 + offset. 모의 검증에서 약 +2ms 치우쳐 기본값을 -2ms로 둔다.
+        stopwatchOffsetMs: process.env.STOPWATCH_OFFSET_MS ? Number(process.env.STOPWATCH_OFFSET_MS) : -2,
       });
     } else if (mode === 'info') {
       await require('./time-room').handleTimeRoomInfo(page, SITE_URL);
