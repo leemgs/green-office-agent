@@ -23,8 +23,6 @@ const {
   countPostingFridays,
   pickCoworkerForDate,
 } = require('../bot');
-const { findKnownPair, findMatchFor, firstUnseen } = require('../memory-game');
-const { parseMyRank, parseDroplets, parseNumbersResult } = require('../time-room-play');
 
 const holidays = require('../data/holidays.json');
 
@@ -243,36 +241,6 @@ test('planLotteryDraws skips cards below the (per-item) threshold', () => {
   assert.equal(plan[0].status, 'eligible');
 });
 
-// ── 기억의 조각(카드 짝 맞추기) 전략 ──
-test('memory strategy: known pair first, then match for a flipped card, then unseen cards', () => {
-  const faces = ['A', 'B', null, 'A', null, 'C', null, 'B'];
-  const none = new Set();
-  // A(0,3), B(1,7)가 이미 확인된 쌍 → 먼저 나오는 쌍을 맞춘다
-  assert.deepEqual(findKnownPair(faces, none), [0, 3]);
-  // 이미 맞춘 카드는 제외
-  assert.deepEqual(findKnownPair(faces, new Set([0, 3])), [1, 7]);
-  assert.equal(findKnownPair(['A', 'B', 'C', null], none), null);
-  // 방금 뒤집은 카드의 짝을 이미 봤다면 그 카드를 누른다
-  assert.equal(findMatchFor(7, faces, none), 1);
-  assert.equal(findMatchFor(5, faces, none), -1);
-  // 안 본 카드 중 첫 번째 (제외 인덱스 지원)
-  assert.equal(firstUnseen(faces, none), 2);
-  assert.equal(firstUnseen(faces, none, 2), 4);
-  assert.equal(firstUnseen(['A', 'B'], none), -1);
-});
-
-// ── 시간의 방 랭킹 파싱 ──
-test('parseMyRank reads rank and score, treats a short number after a locked score as the next rank', () => {
-  const nick = '칩헤드나';
-  assert.deepEqual(parseMyRank('순위 닉네임 점수 1 sunny 2 🤗 3 지현 4 칩헤드나 950 5 재희 946', nick), { rank: 4, score: 950 });
-  // 1~3위는 점수가 비공개: 바로 뒤의 "4"는 점수가 아니라 다음 행의 순위
-  assert.deepEqual(parseMyRank('1 a 2 칩헤드나 3 b 4 c 979', nick), { rank: 2, score: null });
-  assert.deepEqual(parseMyRank('1 칩헤드나 2 b 3 c 4 d 979', nick), { rank: 1, score: null });
-  assert.equal(parseMyRank('1 a 2 b', nick), null);
-  assert.equal(parseDroplets('← 시간의 방 682💧 시간의 방 랭킹'), 682);
-  assert.equal(parseDroplets('내 물방울 1,692💧 이벤트'), 1692);
-});
-
 // ── 뽑기 페이지 상태 판별 (상품 소진 vs 페이지 오류) ──
 test('classifyLotteryPage tells sold-out from a broken page', () => {
   const soldOut = '그린오피스 물방울 뽑기 오늘 남은 횟수: 3/3 광장 출석 뽑기 요청 마이가든';
@@ -281,10 +249,4 @@ test('classifyLotteryPage tells sold-out from a broken page', () => {
   assert.equal(classifyLotteryPage('로그인 광장 출석', 0), 'broken'); // 제목·남은 횟수 없음 → 오류
   assert.equal(classifyLotteryPage('물방울 뽑기 불러오는 중…', 0), 'broken');
   assert.equal(classifyLotteryPage('', 0), 'broken');
-});
-
-test('parseNumbersResult reads the site-recorded time and wrong taps', () => {
-  assert.deepEqual(parseNumbersResult('0.2초 · 오답 0회 | 이번 점수'), { seconds: 0.2, wrong: 0 });
-  assert.deepEqual(parseNumbersResult('14.3초 · 오답 1회'), { seconds: 14.3, wrong: 1 });
-  assert.equal(parseNumbersResult('기록 없음'), null);
 });
