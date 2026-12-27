@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/repo-logo.svg" alt="green-office-agent logo" width="100%">
+</p>
+
 # 🌿 그린메이커 자동화 봇 (Green Maker Auto Bot)
 
 이 프로젝트는 [그린메이커(green-office.uk)](https://green-office.uk/) 커뮤니티 활동을 자동화하기 위한 도구입니다. GitHub Actions 스케줄에 따라 **평일 오전 8시경에는 물방울 뽑기(조건부 자동 응모)** 를, **금요일 오전 9시에는 동료 칭찬 포스팅**을 수행합니다. (자동 출석체크와 월·수 포스팅은 현재 **비활성화** 상태입니다.)
