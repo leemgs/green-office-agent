@@ -252,8 +252,8 @@ sequenceDiagram
 ### 2. 프로젝트 내려받기 및 의존성 설치
 ```bash
 # 레포지토리 클론
-git clone https://github.com/leemgs/my-auto-comment.git
-cd my-auto-comment
+git clone https://github.com/leemgs/green-office-agent.git
+cd green-office-agent
 
 # 필요한 패키지 설치
 npm install
@@ -286,6 +286,42 @@ node index.js post
 
 # 물방울 뽑기(조건부 자동 응모) 테스트
 node index.js lottery
+```
+
+> [!NOTE]
+> 위 명령은 실제 사이트에 로그인해 출석·포스팅·응모를 **실제로 수행**합니다. 모드 인자는 `attendance` / `post` / `lottery` 세 가지입니다.
+> 선택 환경 변수 `ATTENDANCE_MARKER_FILE`을 지정하면 출석 완료 시 그 파일에 기록을 남깁니다(출석 워크플로우의 같은 날 중복 실행 방지용 캐시).
+
+### 5. 단위 테스트
+사이트에 접속하지 않는 순수 로직(출석 시간창, 공휴일 판정, 뽑기 확률/재고 파싱, 동료 칭찬 순번 등)을 Node 내장 테스트 러너로 검사합니다.
+
+```bash
+npm test          # = node --test  (test/bot.test.js)
+```
+
+---
+
+## 📂 프로젝트 구조
+
+```text
+.
+├── index.js                     # 진입점: node index.js <attendance|post|lottery>
+├── bot.js                       # Playwright(스텔스) 로그인·출석·포스팅·뽑기 로직 + 테스트용 순수 함수
+├── test/bot.test.js             # node:test 단위 테스트
+├── data/
+│   ├── quotes.json              # 월요일 명언 (100개)
+│   ├── life-tips.json           # 수요일 폴백 글감 (100개)
+│   ├── coworkers.txt            # 금요일 칭찬 동료 명단 (16명)
+│   ├── coworker-rotation.json   # 칭찬 순번 기준점 (anchorDate / anchorName)
+│   ├── lottery.json             # 뽑기 응모 대상 물품·최소 확률
+│   └── holidays.json            # 법정 공휴일 (2026·2027)
+├── .github/workflows/
+│   ├── auto-lottery.yml                  # 활성: 평일 뽑기
+│   ├── auto-post-coworker-praise.yml     # 활성: 금요일 동료 칭찬
+│   └── *.yml.disable                     # 비활성: 출석·월/수 포스팅
+├── .env.example                 # 환경 변수 템플릿 (USER_ID, USER_PASSWORD, SITE_URL)
+├── CONTRIBUTING.md
+└── package.json                 # 의존성: playwright, playwright-extra, stealth 플러그인, axios, dotenv
 ```
 
 ---
