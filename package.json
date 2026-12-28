@@ -1,5 +1,5 @@
 {
-  "name": "my-auto-comment",
+  "name": "green-office-agent",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
@@ -8,15 +8,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/leemgs/my-auto-comment.git"
+    "url": "git+https://github.com/leemgs/green-office-agent.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/leemgs/my-auto-comment/issues"
+    "url": "https://github.com/leemgs/green-office-agent/issues"
   },
-  "homepage": "https://github.com/leemgs/my-auto-comment#readme",
+  "homepage": "https://github.com/leemgs/green-office-agent#readme",
   "dependencies": {
     "@playwright/test": "^1.59.1",
     "axios": "^1.16.0",
